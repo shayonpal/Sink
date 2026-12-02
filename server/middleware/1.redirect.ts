@@ -67,6 +67,10 @@ export default eventHandler(async (event) => {
     return
   }
 
+  // Fork patch (FORK.md): non-slug paths keep their path on notFoundRedirect.
+  if (notFoundRedirect && slug && !slugRegex.test(slug) && !isSinkRoute(event.path, reserveSlug))
+    return sendRedirect(event, buildNotFoundTarget(notFoundRedirect, event.path), 302)
+
   if (slug && !reserveSlug.includes(slug) && slugRegex.test(slug) && cloudflare) {
     let link: Link | null = null
 
@@ -223,7 +227,7 @@ export default eventHandler(async (event) => {
     }
     else {
       if (notFoundRedirect) {
-        return sendRedirect(event, notFoundRedirect, 302)
+        return sendRedirect(event, buildNotFoundTarget(notFoundRedirect, event.path), 302)
       }
 
       throw createError({ status: 404, statusText: 'Link not found' })
