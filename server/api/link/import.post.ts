@@ -54,6 +54,7 @@ export default eventHandler(async (event) => {
           ...linkData,
           id: linkData.id || nanoid(10)(),
           slug,
+          url: cleanTrackingParams(linkData.url),
           createdAt: linkData.createdAt ?? now,
           updatedAt: linkData.updatedAt ?? now,
         }

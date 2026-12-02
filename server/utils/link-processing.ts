@@ -46,6 +46,7 @@ async function detectUnsafeLink(event: H3Event, link: Pick<Link, 'url' | 'unsafe
 
 async function prepareIncomingLink(event: H3Event, link: Link): Promise<void> {
   link.slug = normalizeSlug(event, link.slug)
+  link.url = cleanTrackingParams(link.url)
   await detectUnsafeLink(event, link)
 }
 
@@ -126,6 +127,7 @@ export async function replaceLink(event: H3Event, link: EditLink): Promise<LinkR
   if (!existingLink)
     throw createError({ status: 404, statusText: 'Link not found' })
 
+  link.url = cleanTrackingParams(link.url)
   if (link.url !== existingLink.url)
     await detectUnsafeLink(event, link)
 

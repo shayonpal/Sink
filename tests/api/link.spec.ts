@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { links } from '../../server/database/schema'
-import { db, deleteStoredLinks, expectMaskedPassword, expectStoredHashedPassword, fetch, fetchWithAuth, getStoredLink, postJson, putJson, setLinkStoreD1Mode } from '../utils'
+import { db, deleteStoredLinks, expectMaskedPassword, expectStoredHashedPassword, fetch, fetchWithAuth, getD1Link, getStoredLink, postJson, putJson, setLinkStoreD1Mode } from '../utils'
 
 const createdSlugs = new Set<string>()
 
@@ -586,5 +586,49 @@ describe('link proxy field persistence', { concurrent: false }, () => {
     expect(clearResponse.status).toBe(201)
     const clearData = await clearResponse.json() as { link: { proxy?: boolean } }
     expect(clearData.link.proxy).toBe(false)
+  })
+})
+
+describe('tracking-parameter cleaning', { concurrent: false }, () => {
+  const dirtyUrl = 'https://example.com/article?utm_source=newsletter&id=7&fbclid=abc#top'
+  const cleanUrl = 'https://example.com/article?id=7#top'
+
+  it('stores the cleaned URL on create', async () => {
+    const slug = trackSlug(`clean-create-${crypto.randomUUID()}`)
+    const response = await postJson('/api/link/create', { url: dirtyUrl, slug })
+    expect(response.status).toBe(201)
+
+    const data = await response.json() as { link: { url: string } }
+    expect(data.link.url).toBe(cleanUrl)
+    expect((await getD1Link(slug))?.url).toBe(cleanUrl)
+  })
+
+  it('stores the cleaned URL on upsert', async () => {
+    const slug = trackSlug(`clean-upsert-${crypto.randomUUID()}`)
+    const response = await postJson('/api/link/upsert', { url: dirtyUrl, slug })
+    expect(response.status).toBe(201)
+    expect((await getD1Link(slug))?.url).toBe(cleanUrl)
+  })
+
+  it('stores the cleaned URL on edit', async () => {
+    const payload = createLinkPayload()
+    expect((await postJson('/api/link/create', payload)).status).toBe(201)
+
+    const response = await putJson('/api/link/edit', { ...payload, url: dirtyUrl })
+    expect(response.status).toBe(201)
+
+    const data = await response.json() as { link: { url: string } }
+    expect(data.link.url).toBe(cleanUrl)
+    expect((await getD1Link(payload.slug))?.url).toBe(cleanUrl)
+  })
+
+  it('stores the cleaned URL on import', async () => {
+    const slug = trackSlug(`clean-import-${crypto.randomUUID()}`)
+    const response = await postJson('/api/link/import', { version: '1.0', links: [{ url: dirtyUrl, slug }] })
+    expect(response.status).toBe(200)
+
+    const data = await response.json() as { success: number }
+    expect(data.success).toBe(1)
+    expect((await getD1Link(slug))?.url).toBe(cleanUrl)
   })
 })
